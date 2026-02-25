@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt')
 const UserModel = require('../models/user')
+const { signToken } = require('../utils/jwt');
 
 class UserController {
     constructor() {
@@ -38,13 +39,12 @@ class UserController {
             })
             if (registeredId) {
                 const userData = await UserModel.findById(registeredId)
-                req.session.user = {
-                    username: userData.username,
-                    user_id: userData.id,
-                    role: userData.role
-                }
-                res.redirect('/')
-            }
+                res.status(201).json({
+                    message: 'User registered successfully',
+                    user: userData });
+                    } else {
+                        res.status(404).json({ error: 'Failed to register user' });
+                    }
         } catch (error) {
             res.status(500).render('error', { error: error.message })
         }
@@ -68,15 +68,12 @@ class UserController {
                 return res.status(401).render('error', { error: 'Invalid password' });
             }
 
-            req.session.user = {
-                username: user.username,
-                user_id: user.id,
-                role: user.role
-            };
+            const token = signToken({ id: user.id, username: user.username, role: user.role });
+            res.status(201).json({ message: 'Login successful', token, user: { id: user.id, username: user.username, role: user.role } });
 
             res.redirect('/');
         } catch (error) {
-            res.status(500).render('error', { error: error.message })
+            res.status(500).json({ error: error.message })
         }
     }
 
@@ -112,6 +109,11 @@ class UserController {
             res.status(500).json({ error: error.message })
         }
     }
-}
+
+    async logout(req, res) {
+        req.session.destroy()
+        res.status(201).json({ message: 'Logout successful' });
+}}
+
 
 module.exports = new UserController();
